@@ -25,7 +25,7 @@ from functools import cache
 from pathlib import Path
 from typing import cast
 
-from rassumfrassum.frassum import LspLogic, Server
+from rassumfrassum.frassum import LspLogic, Server, _advertises
 from rassumfrassum.json import JSON
 from rassumfrassum.util import dmerge, warn
 
@@ -199,7 +199,7 @@ class Vue3Logic(LspLogic):
             'textDocument/hover': 'hoverProvider',
             'textDocument/signatureHelp': 'signatureHelpProvider',
         }.get(method):
-            return [s for s in servers if s.caps.get(cap) is not None]
+            return [s for s in servers if _advertises(s.caps, cap)]
         return await super().on_client_request(method, params, servers)
 
     async def on_server_notification(
