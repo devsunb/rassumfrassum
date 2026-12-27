@@ -14,6 +14,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--name', required=True)
 parser.add_argument('--code-action', type=json.loads, required=True)
 parser.add_argument('--definition', type=json.loads, required=True)
+parser.add_argument('--hover', type=json.loads, required=True)
 parser.add_argument('--completion', type=json.loads)
 parser.add_argument('--startup-delay', type=float, default=0)
 args = parser.parse_args()
@@ -42,9 +43,14 @@ def handle_definition(msg_id, params):
     ]
 
 
+def handle_hover(msg_id, params):
+    return {'contents': f'from {args.name}'}
+
+
 capabilities = {
     'codeActionProvider': args.code_action,
     'definitionProvider': args.definition,
+    'hoverProvider': args.hover,
 }
 if args.completion is not None:
     capabilities['completionProvider'] = args.completion
@@ -56,5 +62,6 @@ run_toy_server(
         'textDocument/codeAction': handle_code_action,
         'textDocument/completion': handle_completion,
         'textDocument/definition': handle_definition,
+        'textDocument/hover': handle_hover,
     },
 )

@@ -36,6 +36,11 @@ async def main():
         f"Expected definitionProvider from s2 (s1 has false), got {definition}"
     )
 
+    hover = init['result']['capabilities']['hoverProvider']
+    assert hover is True, (
+        f"Expected hoverProvider from s2 (s1 has false), got {hover}"
+    )
+
     if args.trigger:
         await trigger(client)
         await client.byebye()
@@ -89,6 +94,20 @@ async def main():
         f"Expected a definition only from s2 (s1 has false), got {uris}"
     )
     log("client", f"definition went only to s2: {uris}")
+
+    req_id = await client.request(
+        'textDocument/hover',
+        {
+            'textDocument': {'uri': 'file:///test.py'},
+            'position': {'line': 0, 'character': 0},
+        },
+    )
+    response = await client.read_response(req_id)
+    contents = response.get('result', {}).get('contents')
+    assert contents == 'from s2', (
+        f"Expected a hover from s2 (s1 has false), got {response}"
+    )
+    log("client", "hover went to s2")
 
     await client.byebye()
 

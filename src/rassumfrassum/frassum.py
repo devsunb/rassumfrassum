@@ -240,6 +240,43 @@ class LspLogic:
                 return targets
             return []
 
+        # Route these to the first server supporting this capability,
+        # or to the primary if none does
+        elif cap := {
+            'textDocument/hover': 'hoverProvider',
+            'textDocument/signatureHelp': 'signatureHelpProvider',
+            'textDocument/documentHighlight': 'documentHighlightProvider',
+            'textDocument/codeLens': 'codeLensProvider',
+            'codeLens/resolve': 'codeLensProvider',
+            'textDocument/documentLink': 'documentLinkProvider',
+            'documentLink/resolve': 'documentLinkProvider',
+            'textDocument/documentColor': 'colorProvider',
+            'textDocument/colorPresentation': 'colorProvider',
+            'textDocument/onTypeFormatting': 'documentOnTypeFormattingProvider',
+            'textDocument/prepareRename': 'renameProvider',
+            'textDocument/foldingRange': 'foldingRangeProvider',
+            'textDocument/selectionRange': 'selectionRangeProvider',
+            'textDocument/linkedEditingRange': 'linkedEditingRangeProvider',
+            'textDocument/prepareCallHierarchy': 'callHierarchyProvider',
+            'callHierarchy/incomingCalls': 'callHierarchyProvider',
+            'callHierarchy/outgoingCalls': 'callHierarchyProvider',
+            'textDocument/prepareTypeHierarchy': 'typeHierarchyProvider',
+            'typeHierarchy/supertypes': 'typeHierarchyProvider',
+            'typeHierarchy/subtypes': 'typeHierarchyProvider',
+            'textDocument/semanticTokens/full': 'semanticTokensProvider',
+            'textDocument/semanticTokens/full/delta': 'semanticTokensProvider',
+            'textDocument/semanticTokens/range': 'semanticTokensProvider',
+            'textDocument/moniker': 'monikerProvider',
+            'textDocument/inlayHint': 'inlayHintProvider',
+            'inlayHint/resolve': 'inlayHintProvider',
+            'textDocument/inlineValue': 'inlineValueProvider',
+            'workspace/symbol': 'workspaceSymbolProvider',
+            'workspaceSymbol/resolve': 'workspaceSymbolProvider',
+        }.get(method):
+            for s in servers:
+                if _advertises(s.caps, cap):
+                    return [s]
+
         # Default: route to primary server
         return [servers[0]] if servers else []
 
