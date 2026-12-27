@@ -323,7 +323,14 @@ async def run_multiplexer(
             "method": method,
             "params": payload,
         }
-        await write_lsp_message(proc.stdin, message)
+        try:
+            await write_lsp_message(proc.stdin, message)
+        except ConnectionError:
+            # Servers may exit as soon as they answer 'shutdown'
+            if method != "exit":
+                raise
+            debug(f"{proc.name} exited before getting 'exit'")
+            return
         log_message(f"[{proc.name}] -->", message, method)
 
     # Instantiate logic with callbacks
@@ -465,6 +472,7 @@ async def run_multiplexer(
     async def handle_client_messages():
         """Read from client and route to appropriate servers."""
         nonlocal shutting_down, exit_without_shutdown
+        shutdown_task = None
         try:
             while True:
                 msg = await read_lsp_message(client_reader)
@@ -494,6 +502,9 @@ async def run_multiplexer(
                                 await write_lsp_message(p.stdin, msg)
                                 log_message(f"[{p.name}] -->", msg, method)
                     else:
+                        if method == "exit" and shutdown_task:
+                            # Don't let 'exit' overtake 'shutdown'
+                            await asyncio.wait([shutdown_task])
                         await logic.on_client_notification(
                             method, msg.get("params", {})
                         )
@@ -504,8 +515,6 @@ async def run_multiplexer(
                         break
                 elif method is not None:
                     # Client request
-                    if method == "shutdown":
-                        shutting_down = True
                     id = cast(ReqId, id)
                     log_message("-->", msg, method)
                     params = msg.get("params")
@@ -519,9 +528,12 @@ async def run_multiplexer(
                     )
 
                     # Spawn request handling as task to avoid blocking
-                    asyncio.create_task(
+                    task = asyncio.create_task(
                         handle_client_request(id, method, params)
                     )
+                    if method == "shutdown":
+                        shutting_down = True
+                        shutdown_task = task
                 else:
                     # Response from client
                     id = cast(ReqId, id)
@@ -576,7 +588,13 @@ async def run_multiplexer(
             # Close all server stdin
             for p in procs:
                 p.stdin.close()
-                await p.stdin.wait_closed()
+                try:
+                    await p.stdin.wait_closed()
+                except ConnectionError:
+                    # A server shutting down needn't read all we wrote
+                    if not shutting_down:
+                        raise
+                    debug(f"{p.name} exited without reading everything")
 
     async def handle_server_messages(proc: InferiorProcess):
         """Read from a server and route back to client."""
